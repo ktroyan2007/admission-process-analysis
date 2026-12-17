@@ -61,6 +61,7 @@ applications, errors = [], []
 applicant_id = 1000
 err_id = 1
 load_by_day = {}
+submitted_pairs = set()
 
 # сначала распределяем подачу по дням, чтобы знать нагрузку
 submissions = []
@@ -73,9 +74,11 @@ peak = max(load_by_day.values())
 
 for app_id, submitted in sorted(submissions, key=lambda x: x[1]):
     channel = rnd.choices(CHANNELS, CHANNEL_W)[0]
-    applicant_id += 1 if rnd.random() > 0.04 else 0     # ~4% — дубли от того же абитуриента
-    is_duplicate = 1 if applications and applications[-1][1] == applicant_id else 0
+    applicant_id += 1 if rnd.random() > 0.04 else 0
     program = rnd.choice(PROGRAMS)[0]
+    pair = (applicant_id, program)
+    is_duplicate = int(pair in submitted_pairs)
+    submitted_pairs.add(pair)
     operator = rnd.choice(OPERATORS)[0]
     # время обработки: базовое + рост при пиковой нагрузке
     load = load_by_day[submitted.date()] / peak
@@ -91,7 +94,7 @@ for app_id, submitted in sorted(submissions, key=lambda x: x[1]):
         ws = [e[2][channel] for e in ERROR_TYPES]
         chosen.add(rnd.choices(names, ws)[0])
     extra = 0.0
-    for etype in chosen:
+    for etype in sorted(chosen):
         fix_delay = rnd.uniform(12, 72)           # абитуриента нужно найти и дождаться исправления
         fixed = found + timedelta(hours=fix_delay)
         app_errors.append((err_id, app_id, etype, found.strftime("%Y-%m-%d %H:%M"), fixed.strftime("%Y-%m-%d %H:%M")))
@@ -151,7 +154,7 @@ for table in ["programs", "operators", "applications", "errors", "error_types"]:
         w.writerow([c[0] for c in cur.description])
         w.writerows(cur.fetchall())
 
-# SQL-дамп, чтобы базу можно было поднять в любой СУБД или DB Fiddle
+# SQL-дамп для восстановления базы в SQLite
 with open(DATA / "admission_dump.sql", "w", encoding="utf-8") as f:
     for line in con.iterdump():
         f.write(line + "\n")

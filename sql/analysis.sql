@@ -88,7 +88,7 @@ JOIN per_app p ON p.operator_id = o.id
 GROUP BY o.id, o.name
 ORDER BY speed_rank;
 
--- 9. Дубли заявлений: сколько абитуриентов подали заявление повторно
+-- 9. Дубли заявлений: повторные подачи того же абитуриента на ту же программу
 SELECT
   COUNT(*)                                                  AS duplicates,
   ROUND(100.0 * COUNT(*) / (SELECT COUNT(*) FROM applications), 1) AS duplicate_pct

@@ -44,6 +44,8 @@ def route(a, b, back_same_lane=False):
         top = Y0 + a.lane * LANE_H + 14
         return [a.side("t"), (a.cx, top), (b.cx, top), b.side("t")]
     if a.lane == b.lane:
+        if b.col < a.col:
+            return [a.side("l"), b.side("r")]
         return [a.side("r"), b.side("l")]
     down = b.lane > a.lane
     if a.col == b.col:
@@ -161,7 +163,7 @@ def build(name, title, nodes, flows):
             ax.add_patch(Circle((n.x + n.w - 2, n.y + 2), 10, fc=PAIN, ec="white", lw=1.2, zorder=4))
             ax.text(n.x + n.w - 2, n.y + 2.5, str(n.pain), ha="center", va="center", fontsize=8, color="white", fontweight="bold", zorder=5)
     if any(n.pain for n in nodes):
-        ax.text(X0, Y0 + pool_h + 18, "Красным отмечены узкие места, номера соответствуют разделу «Узкие места» в README.",
+        ax.text(X0, Y0 + pool_h + 18, "Красным отмечены три узких места текущего процесса.",
                 fontsize=8, color=PAIN, va="top")
     fig.savefig(OUT / f"{name}.png", dpi=150, facecolor="white")
     plt.close(fig)
@@ -191,18 +193,23 @@ to_be = [
     Node("Task_submit", "task", AB, 1, "Подать заявление и документы (Госуслуги, ЛК или лично)"),
     Node("Task_autocheck", "task", SY, 2, "Автопроверка: формат СНИЛС и паспорта, согласие, документ об образовании"),
     Node("Gw_errors", "xor", SY, 3, "Ошибки найдены?"),
-    Node("Task_fix", "task", AB, 3, "Исправить ошибку по подсказке на экране"),
+    Node("Task_fix", "task", AB, 3, "Исправить ошибки по подсказке или комментарию"),
     Node("Task_fis", "task", SY, 4, "Сверить баллы с ФИС и проверить дубли автоматически"),
     Node("Gw_manual", "xor", SY, 5, "Нужна ручная проверка?"),
     Node("Task_manual", "task", OP, 5, "Проверить спорное заявление"),
+    Node("Gw_accept", "xor", OP, 6, "Принять заявление?"),
+    Node("Task_return", "task", OP, 7, "Вернуть заявление с комментарием"),
+    Node("Task_notify_return", "task", AB, 7, "Узнать о возврате заявления"),
     Node("Task_list", "task", SY, 6, "Включить в конкурсный список и уведомить абитуриента"),
-    Node("End_1", "end", AB, 7, "Заявление принято"),
+    Node("End_1", "end", AB, 8, "Заявление принято"),
 ]
 to_be_flows = [
     ("Start_1", "Task_submit"), ("Task_submit", "Task_autocheck"), ("Task_autocheck", "Gw_errors"),
     ("Gw_errors", "Task_fix", "да"), ("Task_fix", "Task_submit", "", "back"),
     ("Gw_errors", "Task_fis", "нет"), ("Task_fis", "Gw_manual"),
-    ("Gw_manual", "Task_manual", "да"), ("Task_manual", "Task_list"),
+    ("Gw_manual", "Task_manual", "да"), ("Task_manual", "Gw_accept"),
+    ("Gw_accept", "Task_list", "да"), ("Gw_accept", "Task_return", "нет"),
+    ("Task_return", "Task_notify_return"), ("Task_notify_return", "Task_fix"),
     ("Gw_manual", "Task_list", "нет"), ("Task_list", "End_1"),
 ]
 build("to_be", "Приём заявлений: как должно быть", to_be, to_be_flows)
